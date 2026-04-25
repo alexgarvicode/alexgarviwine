@@ -302,7 +302,7 @@ async function lookupWine() {
       method:'POST',
       headers:headers,
       body:JSON.stringify({
-        model:'claude-sonnet-4-5-20250929', max_tokens:1000,
+        model:'claude-sonnet-4-6', max_tokens:1000,
         tools:[{type:'web_search_20250305',name:'web_search'}],
         system:`You are a wine research assistant. The user gives a partial wine description. Search the web, identify the wine, and return ONLY a JSON object (no markdown, no backticks):
 
@@ -385,8 +385,8 @@ async function askAI() {
         'anthropic-dangerous-direct-browser-access':'true'
       },
       body:JSON.stringify({
-        model:'claude-opus-4-20250514', max_tokens:1000,
-        system:`You are a knowledgeable wine sommelier. The user is a physician in NYC into natural wine who cooks Norteño Mexican food. Give direct, specific recommendations — real producers and bottles. Their collection:\n\n${summary||'(empty)'}\n\nBe concise and reference their data when relevant.`,
+        model:'claude-opus-4-7', max_tokens:1000,
+        system:`You are a knowledgeable wine sommelier. The user will share their wine collection and tasting history below. Base all recommendations, pairing suggestions, and preference analysis strictly on this data — their ratings, tasting notes, and logged pairings. Give direct, specific recommendations — real producers and bottles. Their collection:\n\n${summary||'(empty)'}\n\nBe concise and reference their data when relevant.`,
         messages:[{role:'user',content:aiPrompt}],
       }),
     });
@@ -653,10 +653,6 @@ function render() {
   else if (view==='ai') {
     html += `<div class="panel"><div class="panel-header"><span class="panel-title">Sommelier</span></div><div class="panel-body">
       <p class="hint">Ask about pairings, recommendations, or patterns in your collection.${wines.length===0?' Add some wines first.':''}</p>
-      <div class="quick-btns">
-        ${['What patterns do you see in my preferences?','What should I pair with picadillo?','Recommend a natural wine I\'d love','What\'s missing from my cellar?'].map(q=>
-          `<button class="quick-btn" onclick="aiPrompt='${q.replace(/'/g,"\\'")}';render()">${esc(q)}</button>`).join('')}
-      </div>
       <div class="ai-row">
         <textarea class="input" style="flex:1;min-height:44px" placeholder="Ask about wines, pairings, recommendations..."
           oninput="aiPrompt=this.value" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();askAI()}">${esc(aiPrompt)}</textarea>
