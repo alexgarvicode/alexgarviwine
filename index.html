@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cava — Wine Journal</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍷</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #1c1710;
+  --panel: #241e16;
+  --panel-header: #2e2518;
+  --border: #3a3020;
+  --border-light: #4a3e2e;
+  --text: #d4c8a8;
+  --text-dim: #8a7e6a;
+  --text-warm: #c4a868;
+  --accent: #b8863a;
+  --accent-soft: rgba(184,134,58,0.12);
+  --red: #c45a3a;
+  --green: #6a8a4a;
+  --green-soft: rgba(106,138,74,0.15);
+  --cream: #e8dcc4;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'Lora', Georgia, serif; font-size: 15px; line-height: 1.5; min-height: 100vh; }
+input, textarea, select, button { font-family: 'IBM Plex Mono', monospace; font-size: 14px; }
+input::placeholder, textarea::placeholder { color: var(--text-dim); }
+a { color: var(--text); text-decoration: none; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Toast */
+.toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--bg);
+  padding: 8px 22px; border-radius: 6px; font-size: 14px; font-weight: 600; z-index: 999;
+  font-family: 'IBM Plex Mono', monospace; box-shadow: 0 4px 16px rgba(0,0,0,0.4); animation: fadeIn .3s ease-out; }
+
+/* Overlay / Confirm */
+.overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); z-index: 200;
+  display: flex; align-items: center; justify-content: center; }
+.confirm-box { background: var(--panel); border: 2px solid var(--border-light); border-radius: 8px; padding: 24px; max-width: 340;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+.confirm-box p { margin-bottom: 16px; font-size: 15px; line-height: 1.5; }
+
+/* Nav */
+nav { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px;
+  border-bottom: 2px solid var(--border); background: var(--panel); position: sticky; top: 0; z-index: 50; }
+.brand { display: flex; align-items: center; gap: 8px; }
+.brand-text { font-size: 22px; font-weight: 700; color: var(--text-warm); letter-spacing: 1px; font-family: 'Lora', serif; }
+.nav-links { display: flex; gap: 4px; }
+.nav-btn { background: none; border: 1px solid transparent; color: var(--text-dim); padding: 6px 12px; border-radius: 6px;
+  cursor: pointer; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.nav-btn.active { color: var(--text-warm); border-color: var(--border); background: var(--accent-soft); }
+.nav-btn .count { color: var(--accent); font-size: 12px; font-weight: 700; }
+
+/* Main */
+main { max-width: 720px; margin: 0 auto; padding: 18px 14px 40px; }
+
+/* Panel */
+.panel { background: var(--panel); border: 2px solid var(--border); border-radius: 8px; overflow: hidden;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.3); margin-bottom: 12px; }
+.panel-header { background: var(--panel-header); padding: 10px 16px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; }
+.panel-title { font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 600; color: var(--text-warm); letter-spacing: .5px; }
+.panel-body { padding: 18px; }
+
+/* Forms */
+.form-row { margin-bottom: 12px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+label.label { display: block; font-size: 12px; font-weight: 600; color: var(--text-dim); margin-bottom: 4px;
+  font-family: 'IBM Plex Mono', monospace; letter-spacing: .3px; }
+.input { width: 100%; padding: 9px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 5px;
+  color: var(--text); font-size: 14px; outline: none; resize: vertical; }
+.input:focus { border-color: var(--border-light); }
+textarea.input { min-height: 50px; }
+
+/* Buttons */
+.btn-primary { background: var(--accent); color: var(--bg); border: none; border-radius: 5px; padding: 9px 20px;
+  font-weight: 600; font-size: 13px; cursor: pointer; }
+.btn-primary:disabled { opacity: .5; cursor: default; }
+.btn-ghost { background: none; border: 1px solid var(--border); border-radius: 5px; color: var(--text-dim); padding: 9px 20px;
+  font-size: 13px; cursor: pointer; }
+.btn-small { background: none; border: 1px solid var(--border-light); border-radius: 5px; color: var(--text-warm); padding: 5px 14px;
+  font-size: 12px; font-weight: 500; cursor: pointer; }
+.btn-danger { background: var(--red); color: #fff; border: none; border-radius: 5px; padding: 8px 18px;
+  font-size: 13px; font-weight: 600; cursor: pointer; }
+.form-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+
+/* Lookup */
+.hint { color: var(--text-dim); font-size: 14px; margin-bottom: 14px; line-height: 1.6; }
+.lookup-row { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; }
+.scan-status { display: flex; align-items: center; gap: 10px; color: var(--accent); font-size: 14px; padding: 6px 0; }
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent);
+  border-radius: 50%; animation: spin .7s linear infinite; }
+.error-msg { color: var(--red); font-size: 14px; margin: 8px 0; }
+.scan-success { background: var(--green-soft); border: 1px solid var(--green); border-radius: 6px; padding: 10px 14px;
+  margin-bottom: 16px; font-size: 14px; color: var(--green); }
+.divider { display: flex; align-items: center; gap: 10px; margin: 18px 0; }
+.divider-line { flex: 1; height: 1px; background: var(--border); }
+.divider-text { color: var(--text-dim); font-size: 12px; font-family: 'IBM Plex Mono', monospace; white-space: nowrap; }
+
+/* Sources */
+.sources-box { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 14px; margin-top: 16px; }
+.sources-title { font-size: 13px; font-weight: 600; color: var(--text-warm); margin-bottom: 10px; font-family: 'IBM Plex Mono', monospace; }
+.source-link { display: flex; align-items: center; gap: 8px; padding: 6px 4px; color: var(--text); text-decoration: none;
+  border-bottom: 1px solid var(--border); font-size: 14px; line-height: 1.4; }
+.source-link:hover { color: var(--accent); }
+.source-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.source-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.source-arrow { color: var(--accent); flex-shrink: 0; font-size: 13px; }
+
+/* List */
+.list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.list-title { font-size: 20px; font-weight: 700; color: var(--text-warm); }
+.controls { margin-bottom: 16px; }
+.filters { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.filter-btn { background: none; border: 1px solid var(--border); border-radius: 14px; padding: 4px 12px;
+  color: var(--text-dim); font-size: 12px; cursor: pointer; }
+.filter-btn.active { color: var(--text-warm); border-color: var(--accent); background: var(--accent-soft); }
+
+/* Grid */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.item-card { background: var(--panel); border: 2px solid var(--border); border-radius: 8px; padding: 16px; cursor: pointer;
+  animation: fadeIn .4s ease-out both; transition: border-color .2s; }
+.item-card:hover { border-color: var(--border-light); }
+.item-top { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.item-type { font-size: 11px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: .5px; }
+.farm-tag { font-size: 10px; font-weight: 600; color: var(--green); border: 1px solid var(--green); border-radius: 10px; padding: 1px 8px; }
+.price-tag { margin-left: auto; color: var(--accent); font-size: 13px; font-weight: 600; }
+.item-name { font-size: 16px; font-weight: 600; margin-bottom: 4px; color: var(--cream); line-height: 1.3; }
+.item-meta { color: var(--text-dim); font-size: 13px; margin-bottom: 4px; }
+.item-grape { color: var(--text-warm); font-size: 13px; margin-bottom: 6px; font-style: italic; }
+.item-bottom { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+.item-rating { color: var(--red); font-size: 14px; }
+.item-logs { color: var(--text-dim); font-size: 12px; }
+
+/* Detail */
+.back-btn { background: none; border: none; color: var(--accent); cursor: pointer; padding: 4px 0; margin-bottom: 10px; font-size: 13px; }
+.detail-top { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+.detail-name { font-size: 22px; font-weight: 700; margin-bottom: 4px; color: var(--cream); line-height: 1.3; }
+.stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+.stat-item { background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; }
+.stat-label { display: block; font-size: 11px; color: var(--text-dim); margin-bottom: 3px; font-family: 'IBM Plex Mono', monospace; }
+.stat-val { font-size: 14px; color: var(--text-warm); }
+.desc-text { color: var(--text-dim); font-size: 14px; font-style: italic; margin-bottom: 14px; line-height: 1.6;
+  border-left: 3px solid var(--border); padding-left: 12px; }
+.detail-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
+/* Log */
+.log-entry { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.log-header { display: flex; align-items: center; gap: 10px; }
+.log-date { font-size: 13px; color: var(--text-dim); font-family: 'IBM Plex Mono', monospace; }
+.log-del { margin-left: auto; background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 18px; }
+.log-pairing { font-size: 14px; color: var(--text-warm); margin: 6px 0 2px; font-style: italic; }
+.log-notes { font-size: 14px; color: var(--text-dim); margin: 4px 0; line-height: 1.6; }
+
+/* Rating */
+.star-row { display: flex; gap: 6px; }
+.star-btn { background: none; border: none; font-size: 22px; cursor: pointer; color: var(--border-light); }
+.star-btn.active { color: var(--red); }
+
+/* AI */
+.quick-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.quick-btn { background: var(--accent-soft); border: 1px solid var(--border); border-radius: 14px; color: var(--text-warm);
+  padding: 6px 14px; font-size: 13px; cursor: pointer; }
+.ai-row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 14px; }
+.ai-box { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 16px; font-size: 14px;
+  line-height: 1.7; color: var(--text); white-space: pre-wrap; }
+
+/* Settings */
+.settings-section { margin-bottom: 20px; }
+.settings-section h3 { font-size: 15px; color: var(--text-warm); margin-bottom: 8px; }
+.key-input-row { display: flex; gap: 8px; align-items: center; }
+.key-status { font-size: 13px; margin-top: 8px; }
+.key-status.connected { color: var(--green); }
+.key-status.missing { color: var(--red); }
+.settings-note { font-size: 13px; color: var(--text-dim); line-height: 1.6; margin-top: 8px; }
+.export-btns { display: flex; gap: 8px; margin-top: 10px; }
+
+/* Empty */
+.empty-state { padding: 32px; text-align: center; }
+.empty-text { color: var(--text-dim); font-size: 14px; }
+
+/* Footer */
+.footer { text-align: center; padding: 24px 0 8px; color: var(--text-dim); font-size: 12px;
+  font-family: 'IBM Plex Mono', monospace; display: flex; justify-content: center; gap: 8px; }
+
+/* Responsive */
+@media (max-width: 500px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .nav-links { gap: 2px; }
+  .nav-btn { padding: 5px 8px; font-size: 12px; }
+}
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast" style="display:none"></div>
+
+<!-- CONFIRM OVERLAY -->
+<div id="confirmOverlay" class="overlay" style="display:none">
+  <div class="confirm-box">
+    <p>Remove this wine from your collection?</p>
+    <div style="display:flex;gap:10px">
+      <button class="btn-danger" onclick="confirmDelete()">Yes, remove</button>
+      <button class="btn-ghost" onclick="hideConfirm()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="brand">
+    <span style="font-size:20px">🍷</span>
+    <span class="brand-text">Cava</span>
+  </div>
+  <div class="nav-links" id="navLinks"></div>
+</nav>
+
+<main id="app"></main>
+
+<script>
+// ── STATE ────────────────────────────────────────────────────────────
+let wines = [];
+let logs = {};
+let view = 'cellar';
+let selected = null;
+let editingWine = null;
+let filterType = 'all';
+let searchQuery = '';
+let lookupQuery = '';
+let lookupLoading = false;
+let lookupDone = false;
+let lookupError = '';
+let formData = emptyWine();
+let logFormData = emptyLog();
+let showLogForm = false;
+let aiPrompt = '';
+let aiResponse = '';
+let aiLoading = false;
+let pendingDeleteId = null;
+
+function emptyWine() {
+  return {name:'',producer:'',region:'',grape:'',vintage:'',price:'',type:'red',status:'cellar',
+    description:'',appellation:'',farming:'',sources:[]};
+}
+function emptyLog() { return {date:'',pairing:'',notes:'',rating:0}; }
+const uid = () => Math.random().toString(36).slice(2,10);
+const avg = (arr) => arr.length ? (arr.reduce((a,b)=>a+b,0)/arr.length).toFixed(1) : '—';
+const typeIcon = (t) => ({red:'🍷',white:'🥂',orange:'🍊','rosé':'🌷',sparkling:'✨','pét-nat':'🫧',other:'🍶'}[t]||'🍶');
+const farmLabel = (f) => ({natural:'Natural',organic:'Organic',biodynamic:'Biodynamic'}[f]||null);
+
+// ── PERSISTENCE ──────────────────────────────────────────────────────
+function loadData() {
+  try {
+    const d = JSON.parse(localStorage.getItem('cava-data')||'{}');
+    wines = d.wines || []; logs = d.logs || {};
+  } catch { wines = []; logs = {}; }
+}
+function saveData() {
+  localStorage.setItem('cava-data', JSON.stringify({wines, logs}));
+}
+function getApiKey() { return localStorage.getItem('cava-api-key')||''; }
+function setApiKey(k) { localStorage.setItem('cava-api-key', k); }
+
+// ── TOAST ────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  setTimeout(()=>{ t.style.display='none'; }, 2400);
+}
+
+// ── CONFIRM ──────────────────────────────────────────────────────────
+function showConfirm(id) { pendingDeleteId=id; document.getElementById('confirmOverlay').style.display='flex'; }
+function hideConfirm() { pendingDeleteId=null; document.getElementById('confirmOverlay').style.display='none'; }
+function confirmDelete() {
+  if (!pendingDeleteId) return;
+  wines = wines.filter(w=>w.id!==pendingDeleteId);
+  delete logs[pendingDeleteId];
+  saveData(); hideConfirm();
+  selected=null; view='cellar'; showToast('Item removed'); render();
+}
+
+// ── API CALLS ────────────────────────────────────────────────────────
+async function lookupWine() {
+  if (!lookupQuery.trim()||lookupLoading) return;
+  const key = getApiKey();
+  if (!key) { lookupError='Set your API key in Settings first.'; render(); return; }
+  lookupLoading=true; lookupError=''; lookupDone=false; render();
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514', max_tokens:1000,
+        tools:[{type:'web_search_20250305',name:'web_search'}],
+        system:`You are a wine research assistant. The user gives a partial wine description. Search the web, identify the wine, and return ONLY a JSON object (no markdown, no backticks):
+
+{
+  "name":"full wine cuvée name",
+  "producer":"domaine/winery name",
+  "region":"wine region, country",
+  "grape":"grape variety or blend",
+  "vintage":"year or NV",
+  "type":"red|white|orange|rosé|sparkling|pét-nat|other",
+  "appellation":"AOC/DOC/AVA if applicable",
+  "farming":"conventional|organic|biodynamic|natural|unknown",
+  "description":"1-2 sentence tasting profile",
+  "price_estimate":"USD number or empty string",
+  "sources":[{"title":"source page title","url":"full URL"}]
+}
+
+The "sources" array MUST include 1-3 web pages you found useful. Always include at least one source.
+If you cannot identify the wine: {"error":"Could not identify this wine. Try adding more details."}`,
+        messages:[{role:'user',content:lookupQuery}],
+      }),
+    });
+    const data = await res.json();
+    if (data.error) { lookupError = data.error.message || 'API error. Check your key.'; lookupLoading=false; render(); return; }
+
+    // Collect search result URLs
+    const searchSources = [];
+    for (const block of (data.content||[])) {
+      if (block.type==='web_search_tool_result'&&block.content) {
+        for (const item of block.content) {
+          if (item.type==='web_search_result'&&item.url&&item.title)
+            searchSources.push({title:item.title,url:item.url});
+        }
+      }
+    }
+    const textBlocks = (data.content||[]).filter(b=>b.type==='text').map(b=>b.text);
+    const fullText = textBlocks.join('\n');
+    let parsed = null;
+    try { parsed = JSON.parse(fullText.replace(/```json|```/g,'').trim()); }
+    catch { const m=fullText.match(/\{[\s\S]*\}/); if(m) try{parsed=JSON.parse(m[0]);}catch{} }
+
+    if (parsed?.error) { lookupError=parsed.error; }
+    else if (parsed?.name) {
+      let allSources = [...(parsed.sources||[])];
+      for (const ss of searchSources) { if(!allSources.some(s=>s.url===ss.url)) allSources.push(ss); }
+      const seen = new Set();
+      allSources = allSources.filter(s=>{if(!s.url||seen.has(s.url))return false;seen.add(s.url);return true;}).slice(0,5);
+      formData = {
+        name:parsed.name||'',producer:parsed.producer||'',region:parsed.region||'',
+        grape:parsed.grape||'',vintage:parsed.vintage||'',type:parsed.type||'red',
+        status:formData.status,description:parsed.description||'',
+        appellation:parsed.appellation||'',farming:parsed.farming||'',
+        price:parsed.price_estimate||'',sources:allSources,
+      };
+      lookupDone=true;
+    } else { lookupError='Couldn\'t parse wine info. Try being more specific.'; }
+  } catch(e) { lookupError='Network error — check your API key and try again.'; }
+  lookupLoading=false; render();
+}
+
+async function askAI() {
+  if (!aiPrompt.trim()||aiLoading) return;
+  const key = getApiKey();
+  if (!key) { aiResponse='Set your API key in Settings first.'; render(); return; }
+  aiLoading=true; aiResponse=''; render();
+
+  const summary = wines.map(w=>{
+    const wL=logs[w.id]||[]; const r=wL.map(l=>l.rating).filter(Boolean);
+    const p=wL.map(l=>l.pairing).filter(Boolean); const n=wL.map(l=>l.notes).filter(Boolean);
+    return `- ${w.name} (${w.producer||'?'}, ${w.region||'?'}, ${w.grape||'?'}, ${w.vintage||'NV'}, ${w.type}, ${w.status}${w.farming?`, ${w.farming}`:''}) ${w.price?`$${w.price}`:''} ${w.description?`[${w.description}]`:''} ${r.length?`avg:${avg(r)}/5`:''} ${p.length?`pairings:${p.join(';')}`:''} ${n.length?`notes:${n.join(';')}`:''}`; }).join('\n');
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514', max_tokens:1000,
+        system:`You are a knowledgeable wine sommelier. The user is a physician in NYC into natural wine who cooks Norteño Mexican food. Give direct, specific recommendations — real producers and bottles. Their collection:\n\n${summary||'(empty)'}\n\nBe concise and reference their data when relevant.`,
+        messages:[{role:'user',content:aiPrompt}],
+      }),
+    });
+    const data = await res.json();
+    if (data.error) { aiResponse='API error: '+(data.error.message||'Check your key.'); }
+    else { aiResponse = (data.content||[]).map(b=>b.text||'').join('\n')||'No response.'; }
+  } catch { aiResponse='Connection error. Try again.'; }
+  aiLoading=false; render();
+}
+
+// ── CRUD ─────────────────────────────────────────────────────────────
+function addWine() {
+  if (!formData.name.trim()) return;
+  const w = {...formData, id:uid(), added:new Date().toISOString()};
+  wines.unshift(w); saveData();
+  formData=emptyWine(); lookupQuery=''; lookupDone=false; lookupError='';
+  showToast('Item added to collection'); view=w.status==='wishlist'?'wishlist':'cellar'; render();
+}
+function saveEdit() {
+  if (!editingWine) return;
+  wines = wines.map(w=>w.id===editingWine.id?{...editingWine}:w);
+  saveData(); selected=editingWine; editingWine=null;
+  showToast('Details updated'); render();
+}
+function addLog() {
+  if (!logFormData.date&&!logFormData.notes&&!logFormData.pairing) return;
+  const entry = {...logFormData, id:uid()};
+  if (!logs[selected.id]) logs[selected.id]=[];
+  logs[selected.id].push(entry);
+  saveData(); logFormData=emptyLog(); showLogForm=false;
+  showToast('Tasting logged'); render();
+}
+function deleteLog(wineId, logId) {
+  logs[wineId] = (logs[wineId]||[]).filter(l=>l.id!==logId);
+  saveData(); showToast('Log removed'); render();
+}
+
+// ── FILTERING ────────────────────────────────────────────────────────
+function filtered(status) {
+  return wines.filter(w=>w.status===status)
+    .filter(w=>filterType==='all'||w.type===filterType)
+    .filter(w=>{
+      if(!searchQuery)return true; const s=searchQuery.toLowerCase();
+      return[w.name,w.producer,w.region,w.grape,w.vintage].some(f=>(f||'').toLowerCase().includes(s));
+    });
+}
+
+// ── RENDER NAV ───────────────────────────────────────────────────────
+function renderNav() {
+  const items = [
+    ['cellar','Cellar',wines.filter(w=>w.status==='cellar').length],
+    ['wishlist','Wishlist',wines.filter(w=>w.status==='wishlist').length],
+    ['ai','Sommelier',null],
+    ['settings','Settings',null],
+  ];
+  document.getElementById('navLinks').innerHTML = items.map(([k,label,count])=>`
+    <button class="nav-btn ${view===k?'active':''}" onclick="navTo('${k}')">
+      ${label}${count!==null?`<span class="count">${count}</span>`:''}
+    </button>`).join('');
+}
+
+function navTo(v) {
+  view=v; selected=null; editingWine=null; lookupDone=false; lookupQuery=''; lookupError=''; render();
+}
+
+// ── HTML HELPERS ─────────────────────────────────────────────────────
+function esc(s) { const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
+
+function wineFormHTML(prefix, data) {
+  return `
+    <div class="form-row"><label class="label">Name</label><input class="input" value="${esc(data.name)}" oninput="${prefix}.name=this.value" placeholder="Wine name"></div>
+    <div class="form-grid">
+      <div class="form-row"><label class="label">Producer</label><input class="input" value="${esc(data.producer)}" oninput="${prefix}.producer=this.value"></div>
+      <div class="form-row"><label class="label">Region</label><input class="input" value="${esc(data.region)}" oninput="${prefix}.region=this.value"></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label class="label">Grape / Blend</label><input class="input" value="${esc(data.grape)}" oninput="${prefix}.grape=this.value"></div>
+      <div class="form-row"><label class="label">Vintage</label><input class="input" value="${esc(data.vintage)}" oninput="${prefix}.vintage=this.value" placeholder="2022 / NV"></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label class="label">Appellation</label><input class="input" value="${esc(data.appellation)}" oninput="${prefix}.appellation=this.value"></div>
+      <div class="form-row"><label class="label">Farming</label>
+        <select class="input" value="${data.farming||'unknown'}" onchange="${prefix}.farming=this.value">
+          ${['unknown','conventional','organic','biodynamic','natural'].map(f=>`<option value="${f}" ${data.farming===f?'selected':''}>${f.charAt(0).toUpperCase()+f.slice(1)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label class="label">Price ($)</label><input class="input" type="number" value="${esc(data.price)}" oninput="${prefix}.price=this.value"></div>
+      <div class="form-row"><label class="label">Type</label>
+        <select class="input" onchange="${prefix}.type=this.value">
+          ${['red','white','orange','rosé','sparkling','pét-nat','other'].map(t=>`<option value="${t}" ${data.type===t?'selected':''}>${t.charAt(0).toUpperCase()+t.slice(1)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="form-row"><label class="label">Description</label><textarea class="input" oninput="${prefix}.description=this.value" placeholder="Tasting profile...">${esc(data.description)}</textarea></div>
+    <div class="form-row"><label class="label">Status</label>
+      <select class="input" onchange="${prefix}.status=this.value">
+        <option value="cellar" ${data.status==='cellar'?'selected':''}>Cellar</option>
+        <option value="wishlist" ${data.status==='wishlist'?'selected':''}>Wishlist</option>
+      </select>
+    </div>`;
+}
+
+function sourcesHTML(sources) {
+  if (!sources||!sources.length) return '';
+  return `<div class="sources-box">
+    <p class="sources-title">Sources</p>
+    ${sources.map(s=>`<a class="source-link" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">
+      <span class="source-dot"></span><span class="source-text">${esc(s.title||s.url)}</span><span class="source-arrow">↗</span>
+    </a>`).join('')}
+  </div>`;
+}
+
+// ── MAIN RENDER ──────────────────────────────────────────────────────
+function render() {
+  renderNav();
+  const app = document.getElementById('app');
+  let html = '';
+
+  // ═══ ADD ═══
+  if (view==='add'&&!editingWine) {
+    html += `<div class="panel"><div class="panel-header"><span class="panel-title">Add a Wine</span></div><div class="panel-body">`;
+    if (!lookupDone) {
+      html += `<p class="hint">Type whatever you know — a name, producer, vintage, or description. AI will look it up and fill in the details.</p>
+        <div class="lookup-row">
+          <input class="input" style="flex:1" placeholder='e.g. "Garrelière Cendrillon 2021"' value="${esc(lookupQuery)}"
+            oninput="lookupQuery=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupWine()}" ${lookupLoading?'disabled':''}>
+          <button class="btn-primary" onclick="lookupWine()" ${lookupLoading||!lookupQuery.trim()?'disabled':''} style="white-space:nowrap;${lookupLoading?'opacity:.6':''}">
+            ${lookupLoading?'Searching...':'Look Up'}
+          </button>
+        </div>`;
+      if (lookupLoading) html += `<div class="scan-status"><span class="spinner"></span>Searching for wine details...</div>`;
+      if (lookupError) html += `<p class="error-msg">${esc(lookupError)}</p>`;
+      html += `<div class="divider"><span class="divider-line"></span><span class="divider-text">or add manually</span><span class="divider-line"></span></div>`;
+      html += wineFormHTML('formData', formData);
+    } else {
+      html += `<div class="scan-success">Wine identified — review and edit anything before saving.</div>`;
+      html += wineFormHTML('formData', formData);
+      html += sourcesHTML(formData.sources);
+    }
+    html += `<div class="form-actions">
+      <button class="btn-primary" onclick="addWine()" ${!formData.name.trim()?'disabled':''} style="${!formData.name.trim()?'opacity:.5':''}">Add to ${formData.status==='wishlist'?'Wishlist':'Cellar'}</button>
+      ${lookupDone?'<button class="btn-ghost" onclick="lookupDone=false;formData=emptyWine();lookupQuery=\'\';render()">Start Over</button>':''}
+      <button class="btn-ghost" onclick="view=\'cellar\';formData=emptyWine();lookupQuery=\'\';lookupDone=false;lookupError=\'\';render()">Cancel</button>
+    </div></div></div>`;
+  }
+
+  // ═══ EDIT ═══
+  else if (editingWine) {
+    html += `<div class="panel"><div class="panel-header"><span class="panel-title">Edit Wine</span></div><div class="panel-body">`;
+    html += wineFormHTML('editingWine', editingWine);
+    html += `<div class="form-actions">
+      <button class="btn-primary" onclick="saveEdit()">Save Changes</button>
+      <button class="btn-ghost" onclick="editingWine=null;render()">Cancel</button>
+    </div></div></div>`;
+  }
+
+  // ═══ CELLAR / WISHLIST ═══
+  else if ((view==='cellar'||view==='wishlist')&&!selected) {
+    const status = view==='wishlist'?'wishlist':'cellar';
+    html += `<div class="list-header">
+      <h2 class="list-title">${view==='cellar'?'Your Cellar':'Wishlist'}</h2>
+      <button class="btn-primary" onclick="formData=emptyWine();formData.status='${status}';lookupDone=false;lookupQuery='';lookupError='';view='add';render()">+ Add Wine</button>
+    </div>
+    <div class="controls">
+      <input class="input" placeholder="Search wines..." value="${esc(searchQuery)}" oninput="searchQuery=this.value;render()">
+      <div class="filters">
+        ${['all','red','white','orange','rosé','sparkling','pét-nat','other'].map(t=>
+          `<button class="filter-btn ${filterType===t?'active':''}" onclick="filterType='${t}';render()">${t==='all'?'All':t.charAt(0).toUpperCase()+t.slice(1)}</button>`
+        ).join('')}
+      </div>
+    </div>`;
+
+    const items = filtered(status);
+    if (!items.length) {
+      html += `<div class="empty-state"><p class="empty-text">${wines.filter(w=>w.status===status).length===0?`No wines in your ${view} yet.`:'No wines match your search.'}</p></div>`;
+    } else {
+      html += `<div class="grid">`;
+      items.forEach((w,idx)=>{
+        const wL=logs[w.id]||[];const ratings=wL.map(l=>parseFloat(l.rating)).filter(Boolean);
+        const fl = farmLabel(w.farming);
+        html += `<div class="item-card" style="animation-delay:${idx*50}ms" onclick="selected=wines.find(x=>x.id==='${w.id}');view='detail';render()">
+          <div class="item-top">
+            <span style="font-size:18px">${typeIcon(w.type)}</span>
+            <span class="item-type">${esc(w.type)}</span>
+            ${fl?`<span class="farm-tag">${fl}</span>`:''}
+            ${w.price?`<span class="price-tag">$${esc(w.price)}</span>`:''}
+          </div>
+          <div class="item-name">${esc(w.name)}</div>
+          <p class="item-meta">${esc([w.producer,w.region,w.vintage].filter(Boolean).join(' · '))}</p>
+          ${w.grape?`<p class="item-grape">${esc(w.grape)}</p>`:''}
+          <div class="item-bottom">
+            ${ratings.length?`<span class="item-rating">${'♥'.repeat(Math.round(avg(ratings)))}${'♡'.repeat(5-Math.round(avg(ratings)))} ${avg(ratings)}</span>`:''}
+            ${wL.length?`<span class="item-logs">${wL.length} tasting${wL.length>1?'s':''}</span>`:''}
+          </div>
+        </div>`;
+      });
+      html += `</div>`;
+    }
+  }
+
+  // ═══ DETAIL ═══
+  else if (view==='detail'&&selected&&!editingWine) {
+    const s = selected;
+    const fl = farmLabel(s.farming);
+    html += `<button class="back-btn" onclick="view=selected.status==='wishlist'?'wishlist':'cellar';selected=null;render()">← Back</button>`;
+    html += `<div class="panel"><div class="panel-header"><span class="panel-title">Wine Details</span></div><div class="panel-body">
+      <div class="detail-top">
+        <span style="font-size:32px">${typeIcon(s.type)}</span>
+        <div style="flex:1">
+          <div class="detail-name">${esc(s.name)}</div>
+          <p class="item-meta">${esc([s.producer,s.region,s.vintage].filter(Boolean).join(' · '))}</p>
+        </div>
+      </div>
+      <div class="stat-grid">
+        ${[['Grape',s.grape],['Appellation',s.appellation],['Farming',fl],['Price',s.price?`$${s.price}`:null],['Type',s.type?.charAt(0).toUpperCase()+s.type?.slice(1)],['Status',s.status==='cellar'?'In Cellar':'Wishlist']].map(([l,v])=>v?`<div class="stat-item"><span class="stat-label">${l}</span><span class="stat-val">${esc(v)}</span></div>`:'').join('')}
+      </div>
+      ${s.description?`<p class="desc-text">${esc(s.description)}</p>`:''}
+      ${sourcesHTML(s.sources)}
+      <div class="detail-actions">
+        <button class="btn-small" onclick="editingWine={...selected};render()">Edit</button>
+        ${s.status==='wishlist'?`<button class="btn-small" onclick="wines=wines.map(w=>w.id===selected.id?{...w,status:'cellar'}:w);saveData();selected={...selected,status:'cellar'};showToast('Moved to cellar');render()">Move to Cellar</button>`:''}
+        ${s.status==='cellar'?`<button class="btn-small" onclick="wines=wines.map(w=>w.id===selected.id?{...w,status:'wishlist'}:w);saveData();selected={...selected,status:'wishlist'};showToast('Moved to wishlist');render()">Move to Wishlist</button>`:''}
+        <button class="btn-small" style="color:var(--red);border-color:var(--red)" onclick="showConfirm('${s.id}')">Remove</button>
+      </div>
+    </div></div>`;
+
+    // Tasting log
+    const wLogs = (logs[s.id]||[]).slice().reverse();
+    html += `<div class="panel"><div class="panel-header">
+      <span class="panel-title">Tasting Log</span>
+      <button class="btn-small" style="font-size:12px" onclick="showLogForm=!showLogForm;if(showLogForm)logFormData={...emptyLog(),date:new Date().toISOString().slice(0,10)};render()">
+        ${showLogForm?'Cancel':'+ Log Tasting'}</button>
+    </div><div class="panel-body">`;
+
+    if (showLogForm) {
+      html += `<div style="margin-bottom:16px">
+        <div class="form-row"><label class="label">Date</label><input type="date" class="input" value="${logFormData.date}" oninput="logFormData.date=this.value"></div>
+        <div class="form-row"><label class="label">Paired with</label><input class="input" placeholder="e.g. Turkey picadillo" value="${esc(logFormData.pairing)}" oninput="logFormData.pairing=this.value"></div>
+        <div class="form-row"><label class="label">Notes</label><textarea class="input" style="min-height:64px" placeholder="Aromas, body, finish..." oninput="logFormData.notes=this.value">${esc(logFormData.notes)}</textarea></div>
+        <div class="form-row"><label class="label">Rating</label>
+          <div class="star-row">${[1,2,3,4,5].map(n=>`<button class="star-btn ${n<=logFormData.rating?'active':''}" onclick="logFormData.rating=${n};render()">${n<=logFormData.rating?'♥':'♡'}</button>`).join('')}</div>
+        </div>
+        <button class="btn-primary" onclick="addLog()">Save Tasting</button>
+      </div>`;
+    }
+    if (!wLogs.length&&!showLogForm) html += `<p class="empty-text">No tastings logged yet.</p>`;
+    wLogs.forEach(l=>{
+      html += `<div class="log-entry"><div class="log-header">
+        <span class="log-date">${esc(l.date||'No date')}</span>
+        ${l.rating?`<span style="color:var(--red);font-size:15px">${'♥'.repeat(l.rating)}${'♡'.repeat(5-l.rating)}</span>`:''}
+        <button class="log-del" onclick="deleteLog('${s.id}','${l.id}')">×</button>
+      </div>
+      ${l.pairing?`<p class="log-pairing">Paired with: ${esc(l.pairing)}</p>`:''}
+      ${l.notes?`<p class="log-notes">${esc(l.notes)}</p>`:''}
+      </div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  // ═══ SOMMELIER ═══
+  else if (view==='ai') {
+    html += `<div class="panel"><div class="panel-header"><span class="panel-title">Sommelier</span></div><div class="panel-body">
+      <p class="hint">Ask about pairings, recommendations, or patterns in your collection.${wines.length===0?' Add some wines first.':''}</p>
+      <div class="quick-btns">
+        ${['What patterns do you see in my preferences?','What should I pair with picadillo?','Recommend a natural wine I\'d love','What\'s missing from my cellar?'].map(q=>
+          `<button class="quick-btn" onclick="aiPrompt='${q.replace(/'/g,"\\'")}';render()">${esc(q)}</button>`).join('')}
+      </div>
+      <div class="ai-row">
+        <textarea class="input" style="flex:1;min-height:44px" placeholder="Ask about wines, pairings, recommendations..."
+          oninput="aiPrompt=this.value" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();askAI()}">${esc(aiPrompt)}</textarea>
+        <button class="btn-primary" onclick="askAI()" ${aiLoading||!aiPrompt.trim()?'disabled':''}>${aiLoading?'...':'Ask'}</button>
+      </div>
+      ${aiResponse?`<div class="ai-box">${esc(aiResponse)}</div>`:''}
+    </div></div>`;
+  }
+
+  // ═══ SETTINGS ═══
+  else if (view==='settings') {
+    const key = getApiKey();
+    const masked = key ? key.slice(0,10)+'...' + key.slice(-4) : '';
+    html += `<div class="panel"><div class="panel-header"><span class="panel-title">Settings</span></div><div class="panel-body">
+
+      <div class="settings-section">
+        <h3>API Key</h3>
+        <p class="hint">Your Anthropic API key powers the wine lookup and sommelier features. Get one free at <a href="https://console.anthropic.com" target="_blank" style="color:var(--accent)">console.anthropic.com</a>. It's stored only in your browser's local storage — never sent anywhere except Anthropic's API.</p>
+        <div class="key-input-row">
+          <input class="input" style="flex:1" type="password" placeholder="sk-ant-..." id="apiKeyInput" value="${esc(key)}">
+          <button class="btn-primary" onclick="setApiKey(document.getElementById('apiKeyInput').value);render();showToast('API key saved')">Save</button>
+          ${key?`<button class="btn-ghost" onclick="setApiKey('');document.getElementById('apiKeyInput').value='';render();showToast('API key removed')">Clear</button>`:''}
+        </div>
+        <p class="key-status ${key?'connected':'missing'}">${key?`Connected: ${masked}`:'No API key set. Wine lookup and sommelier won\'t work without one.'}</p>
+      </div>
+
+      <div class="settings-section">
+        <h3>Your Data</h3>
+        <p class="hint">${wines.length} wines and ${Object.values(logs).flat().length} tasting logs stored in your browser's local storage.</p>
+        <div class="export-btns">
+          <button class="btn-small" onclick="exportData()">Export JSON</button>
+          <button class="btn-small" onclick="document.getElementById('importInput').click()">Import JSON</button>
+          <input type="file" id="importInput" accept=".json" style="display:none" onchange="importData(event)">
+          <button class="btn-small" style="color:var(--red);border-color:var(--red)" onclick="if(confirm('This will delete ALL your wine data. Are you sure?')){wines=[];logs={};saveData();showToast('All data cleared');render()}">Clear All Data</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h3>About</h3>
+        <p class="settings-note">Cava is a standalone wine journal that runs entirely in your browser. Your data never leaves your device except when making API calls to Anthropic for wine lookups and sommelier queries. No accounts, no tracking, no servers.</p>
+      </div>
+    </div></div>`;
+  }
+
+  // Footer
+  html += `<div class="footer"><span>${wines.length} wines</span><span>·</span><span>${Object.values(logs).flat().length} tastings</span></div>`;
+  app.innerHTML = html;
+}
+
+// ── EXPORT / IMPORT ──────────────────────────────────────────────────
+function exportData() {
+  const blob = new Blob([JSON.stringify({wines,logs},null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='cava-export.json'; a.click();
+  URL.revokeObjectURL(url); showToast('Data exported');
+}
+function importData(event) {
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const d = JSON.parse(e.target.result);
+      if (d.wines) { wines=d.wines; logs=d.logs||{}; saveData(); showToast('Data imported'); render(); }
+      else showToast('Invalid file format');
+    } catch { showToast('Failed to parse file'); }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────
+loadData();
+render();
+</script>
+</body>
+</html>
