@@ -121,7 +121,7 @@ textarea.input { min-height: 50px; }
 .filter-btn.active { color: var(--text-warm); border-color: var(--accent); background: var(--accent-soft); }
 
 /* Grid */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; width: 100%; }
 .item-card { background: var(--panel); border: 2px solid var(--border); border-radius: 8px; padding: 16px; cursor: pointer;
   animation: fadeIn .4s ease-out both; transition: border-color .2s; }
 .item-card:hover { border-color: var(--border-light); }
@@ -516,7 +516,7 @@ function render() {
         <div class="lookup-row">
           <input class="input" style="flex:1" placeholder='e.g. "Garrelière Cendrillon 2021"' value="${esc(lookupQuery)}"
             oninput="lookupQuery=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupWine()}" ${lookupLoading?'disabled':''}>
-          <button class="btn-primary" onclick="lookupWine()" ${lookupLoading||!lookupQuery.trim()?'disabled':''} style="white-space:nowrap;${lookupLoading?'opacity:.6':''}">
+          <button class="btn-primary" onclick="lookupWine()" ${lookupLoading?'disabled':''} style="white-space:nowrap;${lookupLoading?'opacity:.6':''}">
             ${lookupLoading?'Searching...':'Look Up'}
           </button>
         </div>`;
@@ -570,7 +570,7 @@ function render() {
       items.forEach((w,idx)=>{
         const wL=logs[w.id]||[];const ratings=wL.map(l=>parseFloat(l.rating)).filter(Boolean);
         const fl = farmLabel(w.farming);
-        html += `<div class="item-card" style="animation-delay:${idx*50}ms" onclick="selected=wines.find(x=>x.id==='${w.id}');view='detail';render()">
+        html += `<div class="item-card" onclick="selected=wines.find(x=>x.id==='${w.id}');view='detail';render()">
           <div class="item-top">
             <span style="font-size:18px">${typeIcon(w.type)}</span>
             <span class="item-type">${esc(w.type)}</span>
@@ -656,7 +656,7 @@ function render() {
       <div class="ai-row">
         <textarea class="input" style="flex:1;min-height:44px" placeholder="Ask about wines, pairings, recommendations..."
           oninput="aiPrompt=this.value" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();askAI()}">${esc(aiPrompt)}</textarea>
-        <button class="btn-primary" onclick="askAI()" ${aiLoading||!aiPrompt.trim()?'disabled':''}>${aiLoading?'...':'Ask'}</button>
+        <button class="btn-primary" onclick="askAI()" ${aiLoading?'disabled':''}>${aiLoading?'...':'Ask'}</button>
       </div>
       ${aiResponse?`<div class="ai-box">${esc(aiResponse)}</div>`:''}
     </div></div>`;
