@@ -292,12 +292,17 @@ async function lookupWine() {
   lookupLoading=true; lookupError=''; lookupDone=false; render();
 
   try {
+    const headers = {
+      'Content-Type':'application/json',
+      'x-api-key':key,
+      'anthropic-version':'2023-06-01',
+      'anthropic-dangerous-direct-browser-access':'true'
+    };
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method:'POST',
-      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01',
-        'anthropic-dangerous-direct-browser-access':'true'},
+      headers:headers,
       body:JSON.stringify({
-        model:'claude-sonnet-4-20250514', max_tokens:1000,
+        model:'claude-sonnet-4-5-20250929', max_tokens:1000,
         tools:[{type:'web_search_20250305',name:'web_search'}],
         system:`You are a wine research assistant. The user gives a partial wine description. Search the web, identify the wine, and return ONLY a JSON object (no markdown, no backticks):
 
@@ -321,7 +326,8 @@ If you cannot identify the wine: {"error":"Could not identify this wine. Try add
       }),
     });
     const data = await res.json();
-    if (data.error) { lookupError = data.error.message || 'API error. Check your key.'; lookupLoading=false; render(); return; }
+    if (data.error) { lookupError = (data.error.message || JSON.stringify(data.error)); lookupLoading=false; render(); return; }
+    if (!res.ok) { lookupError = 'API returned status '+res.status+': '+(data.error?.message||JSON.stringify(data)); lookupLoading=false; render(); return; }
 
     // Collect search result URLs
     const searchSources = [];
@@ -372,16 +378,21 @@ async function askAI() {
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method:'POST',
-      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01',
-        'anthropic-dangerous-direct-browser-access':'true'},
+      headers:{
+        'Content-Type':'application/json',
+        'x-api-key':key,
+        'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'
+      },
       body:JSON.stringify({
-        model:'claude-sonnet-4-20250514', max_tokens:1000,
+        model:'claude-opus-4-20250514', max_tokens:1000,
         system:`You are a knowledgeable wine sommelier. The user is a physician in NYC into natural wine who cooks Norteño Mexican food. Give direct, specific recommendations — real producers and bottles. Their collection:\n\n${summary||'(empty)'}\n\nBe concise and reference their data when relevant.`,
         messages:[{role:'user',content:aiPrompt}],
       }),
     });
     const data = await res.json();
-    if (data.error) { aiResponse='API error: '+(data.error.message||'Check your key.'); }
+    if (data.error) { aiResponse='API error: '+(data.error.message||JSON.stringify(data.error)); }
+    else if (!res.ok) { aiResponse='API returned status '+res.status; }
     else { aiResponse = (data.content||[]).map(b=>b.text||'').join('\n')||'No response.'; }
   } catch { aiResponse='Connection error. Try again.'; }
   aiLoading=false; render();
